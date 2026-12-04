@@ -21,6 +21,7 @@ OUTPUT = config.DRAFT_DIR / "tables" / "numbers.tex"
 NUMBERS: list[Number] = [
     # Number("NSubjects", "summary.csv", {"quantity": "n_subjects"}, "value", "int"),
     # Number("EffectPct", "summary.csv", {"quantity": "effect"}, "value", "pct1"),
+    # Number("EffectPVal", "summary.csv", {"quantity": "p_value"}, "value", "sci1"),
 ]
 
 

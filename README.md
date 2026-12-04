@@ -85,7 +85,7 @@ research-template/
 │   ├── models/            # ドメインオブジェクト・データコンテナ・ローダ・パーサ
 │   ├── methods/           # 解析手法・統計処理・アルゴリズム・モデリング
 │   └── analysis/          # 上記を組み合わせた高次の解析ワークフロー
-├── scripts/               # 実行用エントリポイント(ロジックは持たせない)
+├── scripts/               # 実行用エントリポイント(ロジックは持たせない。使い捨ての探索は Git 管理外の scratch/ へ)
 ├── experiments/           # 番号付き実験ディレクトリ(自己完結・試行錯誤の蓄積)
 │   ├── README.md          # 実験の規約(AGENTS.md の Experiments の日本語版)
 │   ├── _template/         # 新しい実験の雛形(summary.md・README.md・run.py・params.py・out/)
@@ -185,7 +185,7 @@ bash draft/compile.sh --review   # 行番号とダブルスペース入りの dr
 
 査読用の版(`--review`)は本文が同じで、`main.tex` の `\ifdefined\reviewformat` が書式だけを切り替えます。投稿時に行番号を求める誌が多いため用意しています。
 
-原稿の数値と表は手で書かず、`result/tables/` の CSV からコードで LaTeX のマクロや表のファイルを書き出して `\input` します(CSV の検査が通っても、手で書き写した数値は古いまま残るため)。本文の数値は `scripts/make_numbers.py` に1つずつ登録し(どの CSV のどの行・列を、どう丸めるか)、`make numbers` で `draft/tables/numbers.tex` のマクロにして、本文では `\Name{}` と書きます。丸めは10進の四捨五入で、ちょうど半分の値や見つからない行は止まります。CSV を直したら `make paper`(数値の生成と PDF の作成)を実行し、`numbers.tex` も CSV と一緒にコミットします(古いままだとテストが落ちます)。`result/tables/` の CSV はコミットします。
+原稿の数値と表は手で書かず、`result/tables/` の CSV からコードで LaTeX のマクロや表のファイルを書き出して `\input` します(CSV の検査が通っても、手で書き写した数値は古いまま残るため)。本文の数値は `scripts/make_numbers.py` に1つずつ登録し(どの CSV のどの行・列を、どう丸めるか。整数・固定小数・百分率・指数表記 `sciN`・文字列に対応)、`make numbers` で `draft/tables/numbers.tex` のマクロにして、本文では `\Name{}` と書きます。丸めは10進の四捨五入で、ちょうど半分の値や見つからない行は止まります。`\Name{}` は `.tex` 上で実数値を隠すため、執筆・改訂時や `make numbers` で値が変わったときは、必ず `draft/tables/numbers.tex` の実数値・符号・大きさが本文の記述と整合しているか突き合わせます。CSV を直したら `make paper`(数値の生成と PDF の作成)を実行し、`numbers.tex` も CSV と一緒にコミットします(古いままだとテストが落ちます)。`result/tables/` の CSV はコミットします。
 
 コードで `result/figures/` へ昇格した図は、原稿がそこから直接読みます(`\graphicspath`)。`draft/figures/` には手で作った図(模式図など)だけを置きます。
 
@@ -223,7 +223,7 @@ docker compose exec research-template uv run python experiments/NNN_<slug>/run.p
 
 - 書誌の正は `draft/reference.bib` だけです。文献管理ソフトとは同期しません。
 - エージェントは Zotero などの文献管理ソフトに接続しません。自分のライブラリの書誌が要るときは、BibTeX などで書き出してエージェントに渡します。
-- 書誌を足すときは、エージェントが見つけたものも渡されたものも、DOI から原典(出版社のページ、PMC、Crossref、保存版)と照合してから入れます。引用する数値も原文で確かめます。
+- 書誌を足すときは、エージェントが見つけたものも渡されたものも、DOI から原典(出版社のページ、PMC、Crossref、保存版)と照合してから入れます。引用する数値も原文で確かめ、主張や結論を支える引用では、原著の対象・研究設計(観察された関連か介入による因果かなど)・結果がその一文の強さと範囲を支えているか確認します。先行研究の手法を再現・比較するときは、記憶に頼らず定義式・仮定・基準値を `docs/` に書き留めます。
 
 ## Git 運用
 
@@ -282,7 +282,7 @@ docker compose exec research-template uv run python experiments/NNN_<slug>/run.p
 - ディレクトリ構成・実行環境・ワークフロールールを変えたら、`README.md` と `AGENTS.md` をセットで更新する(片方だけ直して不整合を残さない)。実験の規約は `AGENTS.md` の Experiments と `experiments/README.md` をセットで直す。
 - 「なぜそうしたか」という判断や経緯は `docs/` に記録する。雛形は [`docs/templates/`](docs/templates/) にあります。
 - 結論を撤回・訂正・置き換えしたら、`experiments/README.md` の手順で、同じコミットに反映する。
-- 日本語の文書では、日本語で自然に書ける一般語を不必要に英語で書かない(コードの識別子と正式名称は除く)。日本語と英語が頻繁に混ざる文体を避ける。
+- 日本語の文書では、日本語で自然に書ける一般語を不必要に英語で書かない(コードの識別子、正式名称、分野で定着した専門用語・カタカナ語・学術略語は除く)。日本語と英語が不必要に混ざる文体を避ける。
 
 ## ライセンス
 
@@ -294,7 +294,7 @@ docker compose exec research-template uv run python experiments/NNN_<slug>/run.p
 
 複数のエージェントを動かす作業は [`DYNAMIC_WORKFLOW.md`](DYNAMIC_WORKFLOW.md) に従います。起動前に作業量からトークン使用量を見積もり、実測に基づく予算で同時実行数を決めます。段階ごとのエンジン、モデル、推論の強さは主セッションが決め、既定は最上位のモデルと最大の推論の強さです(既定の分担は Codex が実装、Claude がレビュー)。利用上限に合わせてモデルや推論の強さを下げるのは、利用者が承認したときだけです。停止した実行は、台帳に記録したブランチごとの続きの地点から新しい実行として進めます。
 
-Claude Code と Codex は `.agent-runs/` に実行を記録し、セッション開始時と引き継ぎ時に [台帳の README](.agent-runs/README.md)、`sessions.jsonl` の末尾、直近の `runs/<run>/` を確認します(記録がある場合)。台帳の道具もホストでは実行せず、同 README の使い捨てコンテナのコマンドを使います。Codex の段階を起動するには、Git 管理外の `.claude/settings.local.json` に `"Bash(codex exec --approve-for-me:*)"` の許可を置きます。
+Claude Code と Codex は `.agent-runs/` に実行を記録し、動的ワークフローを起動・再開・引き継ぎするとき(または `.agent-runs/runs/` に未完了の実行があるとき)に [台帳の README](.agent-runs/README.md)、`sessions.jsonl` の末尾、直近の `runs/<run>/` を確認します(通常の単独タスクや範囲を絞ったサブエージェントは省略します)。研究タスクで実データにより仕様の前提(収束性・ランク・数値安定性など)が崩れた場合は、回避処理で無理に通さず停止して報告させます。台帳の道具もホストでは実行せず、同 README の使い捨てコンテナのコマンドを使います。Codex の段階を起動するには、Git 管理外の `.claude/settings.local.json` に `"Bash(codex exec --approve-for-me:*)"` の許可を置きます。
 
 ## エージェントのスキル
 

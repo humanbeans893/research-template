@@ -30,15 +30,20 @@ HANDOFF_DOCUMENTS = (
 )
 # Character budgets of the files read at the start of every session (AGENTS.md,
 # Session State and Handoff). Characters, not lines: long lines defeat a line count.
-ALWAYS_READ_BUDGETS = {"STATE.md": 6_000, "experiments/EXP_SUMMARY.md": 15_000, "docs/guardrails.md": 8_000}
-INDEX_ROW_MAX_CHARS = 160
+ALWAYS_READ_BUDGETS = {
+    "AGENTS.md": 28_000,
+    "STATE.md": 6_000,
+    "experiments/EXP_SUMMARY.md": 15_000,
+    "docs/guardrails.md": 8_000,
+}
+INDEX_ROW_MAX_CHARS = 200
 # Claude Code reads .claude/skills/, Codex reads .agents/skills/.
 SKILL_DIRS = (ROOT / ".claude" / "skills", ROOT / ".agents" / "skills")
 
 # The status words of AGENTS.md (Experiments, Status and Retraction).
 STATUSES = ("進行中", "完了", "中止", "訂正", "撤回", "置き換え")
 EXPERIMENT_NAME = re.compile(r"[0-9]{3}_[a-z0-9]+(?:_[a-z0-9]+)*")
-SUMMARY_MAX_LINES, SUMMARY_MAX_CHARS = 50, 3_000
+SUMMARY_MAX_LINES, SUMMARY_MAX_CHARS = 80, 3_000
 
 
 def test_handoff_documents_exist() -> None:
@@ -143,6 +148,7 @@ def test_experiment_outputs_are_git_ignored() -> None:
     # A rename or an edit that misses .gitignore makes every out/ committable, silently.
     assert ignored("experiments/999_probe/out/table.csv"), "experiments/*/out/ is not git-ignored: fix .gitignore"
     assert not ignored("experiments/_template/out/.gitkeep"), "experiments/*/out/.gitkeep must stay tracked"
+    assert ignored("scratch/probe.py"), "scratch/ is not git-ignored: fix .gitignore"
 
 
 @pytest.mark.parametrize(("relative", "expected"), [

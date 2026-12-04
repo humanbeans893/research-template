@@ -31,8 +31,9 @@ def main() -> None:
         rng = np.random.default_rng(run.seed)
 
         run.stage("load and check inputs")
-        # Read inputs through config paths and loaders in src/, and check them
-        # here, before anything expensive.
+        # Read inputs through config paths and loaders in src/, and check schema,
+        # missingness and row-count invariants across joins/filters here, before
+        # anything expensive.
 
         run.stage("compute")
         sample = rng.standard_normal(p["n_samples"])  # placeholder so the template runs end to end
@@ -40,9 +41,10 @@ def main() -> None:
 
         run.stage("write outputs")
         pd.DataFrame({"n": [sample.size], "mean": [sample.mean()]}).to_csv(run.out("sample_mean.csv"), index=False)
-        # A table or figure used outside this experiment (the manuscript, another
-        # experiment) is promoted in code, last. It is copied when the run completes,
-        # and refused under --smoke or with uncommitted code:
+        # Inspect diagnostic and output figures directly as images before marking
+        # 完了 or promoting. A table or figure used outside this experiment (the
+        # manuscript, another experiment) is promoted in code, last. It is copied
+        # when the run completes, and refused under --smoke or with uncommitted code:
         # run.promote("sample_mean.csv")                        # -> result/tables/
         # run.promote("fig_x.png", dest_dir=config.FIGURE_DIR)  # -> result/figures/
 
