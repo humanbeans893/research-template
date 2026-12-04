@@ -2,7 +2,7 @@
 
 This file provides guidance to coding agents (Claude Code, Codex CLI, and others) when working with code in this repository.
 
-Think in English. Answer in the user's requested language.
+Answer in the user's requested language.
 
 When writing Japanese, do not write ordinary words in English when natural Japanese exists (code identifiers and proper names excepted), and avoid prose that switches between Japanese and English frequently.
 
