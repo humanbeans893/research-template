@@ -16,11 +16,12 @@ data/processed/**
 !data/processed/.gitkeep
 
 # ============================
-# Experiment outputs
+# Experiment outputs and throwaway exploration
 # ============================
 experiments/*/out/**
 !experiments/*/out/
 !experiments/*/out/.gitkeep
+/scratch/
 
 # Optional project-specific data locations
 /raw/

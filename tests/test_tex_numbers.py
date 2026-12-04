@@ -18,6 +18,9 @@ from src.utils.tex_numbers import Number, format_value, read_cell, render
     ("-0.302420", "dec3", r"\ensuremath{-}0.302"),
     ("1234567.4", "dec0", "1{,}234{,}567"),
     ("2.5e-3", "dec4", "0.0025"),
+    ("0.000184", "sci1", r"\ensuremath{1.8 \times 10^{-4}}"),
+    ("-9.96e-4", "sci1", r"\ensuremath{-1.0 \times 10^{-3}}"),
+    ("1200", "sci2", r"\ensuremath{1.20 \times 10^{3}}"),
     ("a_b & 5%", "text", r"a\_b \& 5\%"),
 ])
 def test_values_are_shown_as_worked_out_by_hand(raw: str, rounding: str, expected: str) -> None:
@@ -28,10 +31,13 @@ def test_exact_halves_round_up_not_to_even() -> None:
     # In binary floating point round(2.675, 2) == 2.67.
     assert format_value("2.675", "dec2", exact=True) == "2.68"
     assert format_value("0.5625", "pct1", exact=True) == "56.3"
+    assert format_value("1.25e-4", "sci1", exact=True) == r"\ensuremath{1.3 \times 10^{-4}}"
 
 
 @pytest.mark.parametrize(("raw", "rounding"), [
     ("0.167500", "pct1"),  # exactly halfway: the CSV may already have rounded it
+    ("1.25e-4", "sci1"),  # exactly halfway in the mantissa
+    ("0.0", "sci1"),  # zero has no normalized scientific notation
     ("5322.5", "int"),
     ("-0.0004", "dec3"),  # would show as -0
     ("nan", "dec1"),

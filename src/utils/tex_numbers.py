@@ -14,7 +14,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 MACRO_NAME = re.compile(r"[A-Za-z]+")
-ROUNDING = re.compile(r"int|text|(dec|pct)([0-9])")
+ROUNDING = re.compile(r"int|text|(dec|pct|sci)([0-9])")
 NUMBER = re.compile(r"-?[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?")
 MINUS = r"\ensuremath{-}"  # the same minus sign in running text and in math
 THOUSANDS = "{,}"  # the thousands separator; set "" if the journal uses none
@@ -30,7 +30,9 @@ class Number:
     """Column `column` of the one row of result/tables/<csv> that matches `where`.
 
     rounding: "int" (must be integral), "decN" (N decimals), "pctN" (a fraction
-    times 100 with N decimals, no % sign) or "text" (escaped, not rounded).
+    times 100 with N decimals, no % sign), "sciN" (scientific notation with N
+    mantissa decimals, for small p-values or rates that decN would round to 0)
+    or "text" (escaped, not rounded).
     exact: the CSV value is not itself rounded (a count, k/n), so an exact half
     rounds up instead of being refused.
     """
@@ -61,20 +63,35 @@ def read_cell(number: Number, table_dir: Path) -> str:
 
 def format_value(raw: str, rounding: str, *, exact: bool = False) -> str:
     match = ROUNDING.fullmatch(rounding)
-    assert match, f"Unknown rounding {rounding!r}: int, decN, pctN or text"
+    assert match, f"Unknown rounding {rounding!r}: int, decN, pctN, sciN or text"
     if rounding == "text":
         return "".join(TEX_SPECIALS.get(char, char) for char in raw)
     assert NUMBER.fullmatch(raw.strip()), f"Not a finite number: {raw!r}"
     value = Decimal(raw.strip())
     assert rounding != "int" or value == value.to_integral_value(), f"{raw!r} is not an integer"
     digits = 0 if rounding == "int" else int(match.group(2))
+    quant = Decimal(1).scaleb(-digits)
+    if match.group(1) == "sci":
+        assert not value.is_zero(), f"{raw!r} is zero: sciN needs a non-zero value"
+        exponent = value.adjusted()
+        mantissa = value.scaleb(-exponent)
+        halfway = (mantissa.scaleb(digits) % 1).copy_abs() == Decimal("0.5")
+        assert exact or not halfway, (
+            f"{raw!r} is exactly halfway at {digits} mantissa decimals: write full precision, or mark exact"
+        )
+        rounded = mantissa.quantize(quant, rounding=ROUND_HALF_UP)
+        if abs(rounded) >= 10:
+            rounded = rounded.scaleb(-1).quantize(quant, rounding=ROUND_HALF_UP)
+            exponent += 1
+        sign = "-" if rounded < 0 else ""
+        return rf"\ensuremath{{{sign}{abs(rounded):f} \times 10^{{{exponent}}}}}"
     if match.group(1) == "pct":
         value *= 100
     halfway = (value.scaleb(digits) % 1).copy_abs() == Decimal("0.5")
     assert exact or not halfway, (
         f"{raw!r} is exactly halfway at {digits} decimals: write the CSV at full precision, or mark the Number exact"
     )
-    rounded = value.quantize(Decimal(1).scaleb(-digits), rounding=ROUND_HALF_UP)
+    rounded = value.quantize(quant, rounding=ROUND_HALF_UP)
     assert not (rounded.is_zero() and value < 0), f"{raw!r} would be shown as -0: show more decimals"
     integer, point, fraction = f"{abs(rounded):f}".partition(".")
     return (MINUS if rounded < 0 else "") + f"{int(integer):,}".replace(",", THOUSANDS) + point + fraction
