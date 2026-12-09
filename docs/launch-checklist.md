@@ -28,7 +28,7 @@
 
 ## 投入直後・完了後
 
-- [ ] 投入直後: `experiments/JOBS.md` へ行を追加し、`STATE.md` を更新した(`write-handoff` スキル。確認方法と結果の記録先まで書く)。
+- [ ] 投入直後に `experiments/JOBS.md` へ行を追加し、`STATE.md` にジョブID・確認方法・結果の記録先を書いた。
 - [ ] 完了後: 結果を `experiments/JOBS.md` に追記し、結論を `experiments/NNN_<slug>/summary.md` へ、
       経緯を同じ実験の `README.md` と `docs/` の研究ログへ記録した。
 - [ ] 失敗した場合: 失敗も記録として残し、原因を `docs/guardrails.md` に追記した。

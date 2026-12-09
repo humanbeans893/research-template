@@ -1,6 +1,6 @@
 # STATE
 
-新しいセッション(Claude Code / Codex どちらも)はまずこのファイルを読みます。ここには運用状態だけを書き、変わったらその場で直します。ルールは `AGENTS.md` の Session State and Handoff、実験の結論は各実験の `summary.md` にあります。長さの上限は `tests/test_repo_structure.py` が検査します。
+Claude Code・Antigravity CLI (`agy`)・Codex は、新しいセッションをここから始めます。引き継ぐ側は変わった項目を更新し、受け取る側は実行中のジョブを確認して「次の作業」から再開します。詳しい手順は [AGENTS.md](AGENTS.md#session-state-and-handoff)、実験の結論は各実験の `summary.md` にあります。
 
 - 最終更新: (YYYY-MM-DD HH:MM / 更新者)
 - 段階: 構想 | データ整備 | 解析 | 検証 | 執筆 | 投稿対応

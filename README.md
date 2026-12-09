@@ -3,7 +3,7 @@
 **1 リポジトリ = 1 研究プロジェクト**として、実験の試行錯誤からデータ解析・図表生成・原稿執筆までを 1 つのリポジトリで完結させるための、研究プロジェクト用テンプレートです。
 
 - この **README.md は人間向けの入口ドキュメント(日本語)** です。
-- コーディングエージェント(Claude Code / Codex CLI など)向けの指示は **`AGENTS.md`(英語)が正典**です。詳細は「[文書整備の方針](#文書整備の方針)」を参照してください。
+- Claude Code・Antigravity CLI (`agy`)・Codex に共通する指示は **`AGENTS.md`** にあります。詳細は「[文書整備の方針](#文書整備の方針)」を参照してください。
 
 ## このテンプレートの目的と研究方針
 
@@ -104,8 +104,8 @@ research-template/
 ├── draft/                 # 原稿(LuaLaTeX。compile.sh でビルド、luatexja で日本語執筆可。tables/numbers.tex は生成物)
 ├── docs/                  # 研究日誌(daily/)・研究ログ・意思決定記録
 ├── .claude/               # Claude Code のスキルと設定(settings.json がホストでの python・uv の実行を拒否)
-├── .agents/               # Codex のスキル(write-handoff は .claude/skills/ と同じ内容)
-├── .agent-runs/           # 両エージェントの共有実行台帳(README.md と shared/tools/ のみ追跡)
+├── .agents/               # 共通スキルの本体(agy・Codex が直接読み込む)
+├── .agent-runs/           # Claude Code・Codex の動的ワークフローの台帳
 ├── STATE.md               # 運用状態の単一ページ(セッション開始時に最初に読む)
 ├── AGENTS.md              # エージェント向け指示の正典(英語)
 ├── CLAUDE.md              # AGENTS.md への参照のみ(内容を書かない)
@@ -157,7 +157,7 @@ docker compose exec research-template uv run pytest
 - `tests/test_config.py` — 置き場所の定義。`config.py` が場所(パス)だけを持ち、`DATA_ROOT` 以外の環境変数を読まないこと(共有の値を直して、完了した実験の結果が黙って変わるのを防ぐ)
 - `tests/test_runtime_constraints.py` — Docker 内で動いていること、依存環境・キャッシュが作業ディレクトリの外にあること、生データが読み取り専用であること
 - `tests/test_manuscript_structure.py` — 原稿の引用キー・参照ラベル・読み込むファイルと図が存在すること。章立て・語数・文言・主張は固定しません(文章は著者が確かめます)
-- `tests/test_repo_structure.py` — 引き継ぎ用の文書があること、常に読む文書(STATE.md・索引・docs/guardrails.md)が字数の上限内で、索引の各行が短いこと、実験の名前と番号の重複、実験ディレクトリと `experiments/EXP_SUMMARY.md` の対応、各実験の `summary.md`(長さ・状態の語の一致・雛形の書き残し)、`out/` が Git に入らないこと、スキルを両方のエージェントが読み込めること
+- `tests/test_repo_structure.py` — 引き継ぎ用の文書があること、常に読む文書(STATE.md・索引・docs/guardrails.md)が字数の上限内で、索引の各行が短いこと、実験の名前と番号の重複、実験ディレクトリと `experiments/EXP_SUMMARY.md` の対応、各実験の `summary.md`(長さ・状態の語の一致・雛形の書き残し)、`out/` が Git に入らないこと、各エージェントの入口が共通の指示とスキルを指すこと
 - `tests/test_experiment_harness.py` — 実験の雛形が動き、自分の `out/` だけに書くこと。smoke・上書き防止・昇格の規則
 - `tests/test_new_experiment.py` — `make experiment` の番号・雛形の埋め込み・索引の行
 - `tests/test_tex_numbers.py` — 原稿の数値の丸め(手計算との照合)、曖昧な値・行の拒否、コミットした `numbers.tex` が CSV と一致すること
@@ -265,9 +265,9 @@ docker compose exec research-template uv run python experiments/NNN_<slug>/run.p
 |---|---|---|---|
 | `README.md` | 日本語 | 人間向けの入口(方針・手順・コマンド) | 構成やワークフローの変更時に `AGENTS.md` と**同時に**更新する |
 | `AGENTS.md` | 英語 | エージェント向け指示の**正典** | 運用ルールの変更は必ずここに書く |
-| `CLAUDE.md` | — | `See @AGENTS.md` の**ポインタのみ** | **内容を追加しない**。編集は常に `AGENTS.md` へ |
+| `CLAUDE.md` | — | Claude Code が `AGENTS.md` を読み込む入口。agy と Codex は `AGENTS.md` を直接読む | 運用ルールは `AGENTS.md` で更新する |
 | `DYNAMIC_WORKFLOW.md`・`.agent-runs/README.md` | 日本語 | 動的ワークフローの共通手引きと台帳の読み書き | 他のテンプレートと同一内容で共有し、道具も含めて個別に改変しない |
-| `STATE.md` | 日本語 | 運用状態の単一ページ(フェーズ、実行中のジョブ、決定、次の作業) | 状態が変わったらその場で。結果・決定・ジョブ・次の作業を変えたタスクの完了を報告する前と長時間ジョブの投入前は `write-handoff` スキルで更新してコミットする。字数の上限はテストが検査する |
+| `STATE.md` | 日本語 | 運用状態の単一ページ(段階、実行中のジョブ、決定、次の作業) | 状態が変わったらその場で更新し、完了の報告や長時間ジョブの投入前にコミットする。エージェント交代時の手順は [AGENTS.md](AGENTS.md#session-state-and-handoff) |
 | `experiments/EXP_SUMMARY.md` | 日本語 | 全実験の索引と状態(撤回を含む) | 実験の作成時に1行足し、状態や結論が変わったら直す。状態の語は `summary.md` と同じにする。1行は短く、字数の上限はテストが検査する |
 | `docs/guardrails.md` | 日本語 | 撤回した主張と、繰り返さない失敗(1件1行) | 起きたらその場で。毎セッション読むので字数の上限をテストが検査する |
 | `docs/` | 日本語 | 研究ログ・意思決定記録など人間向け文書の蓄積場所 | 随時追記。使い方は [`docs/README.md`](docs/README.md) |
@@ -275,7 +275,7 @@ docker compose exec research-template uv run python experiments/NNN_<slug>/run.p
 | `experiments/*/summary.md` | 日本語 | その実験の今の結論(状態・答え・言えないこと・主な数値と出所) | 作成時に問いと判定の規則、本実行の後に答え。結論が変わったら書き直す |
 | `experiments/*/README.md` | 日本語 | その実験の経緯の記録(目的・方法・結果・考察・訂正) | 意味のある実行のたびに日付をつけて追記する。古い記述は消さない |
 
-各情報の正は1箇所だけにし、同じ表を複数のファイルに持ちません(対応表は `AGENTS.md` の Single Source of Truth)。チャットの内容は、次のセッションにも、もう一方のエージェントにも引き継がれません。残す価値のある情報は、その場でファイルに書きます。
+各情報の正は1箇所だけにし、同じ表を複数のファイルに持ちません(対応表は `AGENTS.md` の Single Source of Truth)。次のセッションがファイルだけで再開できるよう、残す価値のある情報はその場で書きます。
 
 **更新のトリガー:**
 
@@ -298,8 +298,6 @@ Claude Code と Codex は `.agent-runs/` に実行を記録し、動的ワーク
 
 ## エージェントのスキル
 
-Claude Code は `.claude/skills/`、Codex は `.agents/skills/` からスキルを読み込みます。どちらも先頭に YAML の見出し(`name`・`description`)が要ります。見出しの無いスキルを Codex は読み込みません。
+**[academic-paper](.agents/skills/academic-paper/SKILL.md)** は著者の原稿に沿った推敲・翻訳と、研究の図の作成・提示に使います。例えば agy で `/academic-paper この図を論文の他の図に合わせて` と頼むと、既存図を手本に描き直し、掲載幅で確認したプレビューと生成元を返します。agy と Codex は `.agents/skills/` から、Claude Code は `.claude/skills/` のリンクから同じ本文を読みます。
 
-- **`write-handoff`**(Claude Code・Codex) — 結果・決定・ジョブ・次の作業を変えたタスクの完了を報告する前や、長時間ジョブの投入前に `STATE.md` を更新してコミットし、次のセッションが `STATE.md` を入口にファイルだけで再開できる状態にします。2つのディレクトリに同じ内容で置きます(テストが一致を検査します)。
-
-エージェントのメモリ(Claude Code の自動メモリ、Codex のメモリ)は道具ごと・マシンごとで、もう一方のエージェントからは読めません。研究の状態・結果・決定はメモリに置かず、上の文書に書きます。
+例えば Claude Code の作業を agy で続けるときは、同じ作業ツリー、または引き継ぎを含むコミットを開きます。[STATE.md](STATE.md) で実行中のジョブと次の作業を確認し、判断の根拠は該当日の研究日誌でたどれます。
