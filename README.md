@@ -102,7 +102,7 @@ research-template/
 │   ├── tables/            # 生成された表
 │   └── animations/        # 生成されたアニメーション・動画
 ├── draft/                 # 原稿(LuaLaTeX。compile.sh でビルド、luatexja で日本語執筆可。tables/numbers.tex は生成物)
-├── docs/                  # 人間向けドキュメント(研究ログ・意思決定記録)
+├── docs/                  # 研究日誌(daily/)・研究ログ・意思決定記録
 ├── .claude/               # Claude Code のスキルと設定(settings.json がホストでの python・uv の実行を拒否)
 ├── .agents/               # Codex のスキル(write-handoff は .claude/skills/ と同じ内容)
 ├── .agent-runs/           # 両エージェントの共有実行台帳(README.md と shared/tools/ のみ追跡)
@@ -280,7 +280,7 @@ docker compose exec research-template uv run python experiments/NNN_<slug>/run.p
 **更新のトリガー:**
 
 - ディレクトリ構成・実行環境・ワークフロールールを変えたら、`README.md` と `AGENTS.md` をセットで更新する(片方だけ直して不整合を残さない)。実験の規約は `AGENTS.md` の Experiments と `experiments/README.md` をセットで直す。
-- 「なぜそうしたか」という判断や経緯は `docs/` に記録する。雛形は [`docs/templates/`](docs/templates/) にあります。
+- 実験中に気づいたことや、進める・見送る・保留する理由は、その日の研究日誌に根拠とともに追記します。[研究日誌の書き方と記入例](docs/daily/README.md)
 - 結論を撤回・訂正・置き換えしたら、`experiments/README.md` の手順で、同じコミットに反映する。
 - 日本語の文書では、日本語で自然に書ける一般語を不必要に英語で書かない(コードの識別子、正式名称、分野で定着した専門用語・カタカナ語・学術略語は除く)。日本語と英語が不必要に混ざる文体を避ける。
 

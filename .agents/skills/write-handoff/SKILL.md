@@ -29,8 +29,9 @@ description: 結果・決定・ジョブ・次の作業を変えたタスクの�
    - 繰り返さない失敗 → `docs/guardrails.md`
    - 新しい案・却下した案 → `docs/ideas.md`
 
-3. **経緯を残す価値があれば、`docs/` に研究ログを書く**(雛形は `docs/templates/research-log.md`)。
-   分岐の多い調査、方針転換、長いデバッグのとき。恒久的な判断は意思決定記録にする。
+3. **その日の研究日誌から判断の理由と根拠をたどれるか確かめる。**
+   書き方は `docs/daily/README.md`。次のセッションに持ち越す問いや作業には、`STATE.md` から該当する日誌へのリンクを添える。
+   分岐の多い調査の経緯は研究ログに、恒久的な判断は意思決定記録にまとめ、日誌から参照する。
 
 4. **構造の検査を通し、`STATE.md` をコミットする。**
    `docker compose exec research-template uv run pytest tests/test_repo_structure.py -q` が通るまで直す

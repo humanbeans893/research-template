@@ -50,13 +50,19 @@ session cut off at any point can be resumed from the files alone.
   `experiments/EXP_SUMMARY.md` (what was tried, what survived, what was
   retracted), then `docs/guardrails.md` (failures not to repeat). Check the
   running jobs in `STATE.md` before starting anything, so a job left by the
-  previous session is not ignored or run twice. Before building on or citing an
-  experiment, start with its `summary.md`; if the claim or next design depends on
+  previous session is not ignored or run twice. When resuming an open question,
+  follow its daily note link from `STATE.md` for the observations behind it.
+  Before building on or citing an experiment, start with its `summary.md`.
+  If the claim or next design depends on
   the subjects, scope, comparison conditions, exclusions or uncertainty — or to
   reproduce, extend or audit the method — check its `README.md` and the promoted
   table too. A subagent spawned for a bounded task reads only the files its
   prompt names and leaves `STATE.md` and `.agent-runs/` to the main session.
 - **While working**, record immediately, not "later":
+  - append research observations and decisions (including deferrals) to
+    `docs/daily/YYYY-MM-DD.md` as they arise, even before an experiment has a number.
+    Reuse the day's file across sessions. Record the reason, link the evidence,
+    and commit the note with the related work. See `docs/daily/README.md` for an example.
   - experiment results → its `summary.md` and `README.md` and its index row, in one commit;
   - a retracted, corrected or superseded result → Experiments › Status and Retraction;
   - a failure not to repeat → `docs/guardrails.md`; an idea → `docs/ideas.md`;
@@ -117,7 +123,8 @@ two files.
 | One experiment's record (purpose, method, runs, discussion, corrections) | `experiments/NNN_<slug>/README.md` |
 | Retracted claims and failures not to repeat | `docs/guardrails.md` |
 | Promising and rejected ideas | `docs/ideas.md` |
-| Rationale and history | `docs/` research logs and decision records |
+| Day-to-day observations and reasons for research choices | `docs/daily/YYYY-MM-DD.md` |
+| Detailed investigations and lasting decisions | `docs/` research logs and decision records |
 | Working rules | `AGENTS.md`; dynamic workflows: `DYNAMIC_WORKFLOW.md` (experiment rules also in `experiments/README.md`, in Japanese) |
 | Numbers in the manuscript | `result/tables/*.csv`, not the manuscript text |
 | Bibliographic entries | `draft/reference.bib` |
