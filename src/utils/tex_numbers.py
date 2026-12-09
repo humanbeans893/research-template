@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 MACRO_NAME = re.compile(r"[A-Za-z]+")
 ROUNDING = re.compile(r"int|text|(dec|pct|sci)([0-9])")
@@ -52,7 +53,10 @@ def read_cell(number: Number, table_dir: Path) -> str:
     # utf-8-sig also reads the byte-order mark that Excel and pandas(encoding="utf-8-sig") write.
     with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
-        absent = [name for name in (*number.where, number.column) if name not in (reader.fieldnames or [])]
+        fields = reader.fieldnames or []
+        if len(set(fields)) != len(fields):
+            raise ValueError(f"{number.macro}: duplicate column names in {number.csv}: {fields}")
+        absent = [name for name in (*number.where, number.column) if name not in fields]
         assert not absent, f"{number.macro}: {number.csv} has no column {absent}"
         rows = [row for row in reader if all(row[key] == value for key, value in number.where.items())]
     assert len(rows) == 1, f"{number.macro}: {number.where} matches {len(rows)} rows of {number.csv}; need exactly one"
@@ -115,5 +119,9 @@ def write(numbers: list[Number], table_dir: Path, path: Path) -> bool:
     if path.is_file() and path.read_text(encoding="utf-8") == content:
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content, encoding="utf-8")
+    # A concurrent TeX build may be reading the previous complete macro file.
+    with TemporaryDirectory(dir=path.parent) as staging:
+        temporary = Path(staging) / path.name
+        temporary.write_text(content, encoding="utf-8")
+        temporary.replace(path)
     return True

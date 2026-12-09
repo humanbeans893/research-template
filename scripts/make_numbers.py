@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import config
+from src.utils.publication import read_results
 from src.utils.tex_numbers import Number, write
 
 OUTPUT = config.DRAFT_DIR / "tables" / "numbers.tex"
@@ -26,7 +27,8 @@ NUMBERS: list[Number] = [
 
 
 def main() -> None:
-    state = "written" if write(NUMBERS, config.TABLE_DIR, OUTPUT) else "unchanged"
+    with read_results(config.PROJECT_ROOT):
+        state = "written" if write(NUMBERS, config.TABLE_DIR, OUTPUT) else "unchanged"
     print(f"{OUTPUT.relative_to(config.PROJECT_ROOT)}: {len(NUMBERS)} macros, {state}")
 
 

@@ -40,7 +40,7 @@ git remote add origin <新プロジェクトの URL>
 | `docker-compose.yml` のサービスキー `research-template` | **変更しない** | サービス名は compose プロジェクト内スコープなので衝突しない。据え置けば README・`AGENTS.md` 内のすべてのコマンドがそのまま動く |
 | `README.md` のタイトル・冒頭説明 | **変更する** | プロジェクトの内容に合わせて書き換える |
 
-`pyproject.toml` の `name` を変えたら、最初のビルドの前に `uv.lock` も更新します。ビルドは `uv.lock` の固定版をそのまま入れるので、古いままだと `Missing workspace member` で止まります。ホストに Python 環境を作らないよう、uv だけのコンテナで実行します。
+`pyproject.toml` の名前や依存要件を変えたら、ビルド前に `uv.lock` を更新します。ビルドは両者の一致を検査します。次のコマンドは uv のコンテナで動きます。
 
 ```bash
 make lock
@@ -55,11 +55,19 @@ id -u; id -g   # 出力に合わせて .env の UID / GID を設定
 
 生データをリポジトリの外(外付けディスクや共有サーバー)に置く場合は `.env` の `HOST_DATA_DIR`、GPU を使うマシンでは `COMPOSE_FILE` を設定します(`.env.example` の説明を参照)。
 
+`git worktree add` で追加した作業ツリーでは、初回に次の1行を実行します。コンテナからも同じコミットを参照できるよう、Git の共通管理ディレクトリを読み取り専用でマウントします。
+
+```bash
+printf 'HOST_GIT_COMMON_DIR=%s\n' "$(git rev-parse --path-format=absolute --git-common-dir)" >> .env
+```
+
+同名のディレクトリに複数のチェックアウトがある場合は、それぞれの `.env` に異なる `COMPOSE_PROJECT_NAME` を設定します。
+
 ### 4. イメージをビルドし、コンテナを起動する
 
 ```bash
-docker compose build
-docker compose up -d
+make build
+make up
 ```
 
 依存パッケージは `uv.lock` から**イメージのビルド時に**イメージ内の `/opt/venv` へ入ります。`HOME` と uv のキャッシュは Docker の名前付きボリュームに置くので、マウントした作業ディレクトリ(ホスト側)に `.venv`、uv のキャッシュ、`__pycache__` は作られません。`pyproject.toml`・`uv.lock` を変えたら、`docker compose build` でイメージを作り直します。
@@ -67,7 +75,7 @@ docker compose up -d
 ### 5. 動作確認
 
 ```bash
-docker compose exec research-template uv run pytest
+make check
 ```
 
 全テスト(設定、実行環境、原稿の構造)が通れば環境構築は完了です。
@@ -132,7 +140,7 @@ docker compose down                             # 停止して削除(make down)
 docker compose exec research-template bash      # コンテナに入る(必要な場合のみ。make shell)
 ```
 
-コンテナは自動では再起動しません(再起動後は `make up`。`make` のテストなどは止まっていれば起動します)。ポートも公開しません。
+ホストの再起動後は `make up` でコンテナを起動します。`make check` や `make experiment` は、作業ディレクトリとコンテナのマウント元を照合します。生データの場所などコンテナの設定を変えたときは、実行中の解析が終わってから `make up` で反映します。
 
 ### Python の実行とパッケージ管理
 
@@ -148,19 +156,13 @@ docker compose exec research-template uv add <package>
 ### テスト
 
 ```bash
-make check                                      # ruff とすべてのテスト(コミット前に毎回)
-docker compose exec research-template uv run pytest
+make test ARGS=tests/test_tex_numbers.py        # 例：原稿に載せる数値の変換を変更したとき
+make check                                      # コードのコミット前に Ruff と全テスト
 ```
 
-テストは、解析の正しさを担保するもの(既知の答えを持つ合成データでの推定、単位・分母・丸めの独立計算との照合、再現手順の誤入力停止など)と、システム上の制約を守るものに絞ります。初めから入っているのは次のものです。
+既存のテストは、実験の採番、結果の保存、原稿に使う数値、生データの保護などの共通機能を検査します。新しい実験にも同じテストが適用されます。
 
-- `tests/test_config.py` — 置き場所の定義。`config.py` が場所(パス)だけを持ち、`DATA_ROOT` 以外の環境変数を読まないこと(共有の値を直して、完了した実験の結果が黙って変わるのを防ぐ)
-- `tests/test_runtime_constraints.py` — Docker 内で動いていること、依存環境・キャッシュが作業ディレクトリの外にあること、生データが読み取り専用であること
-- `tests/test_manuscript_structure.py` — 原稿の引用キー・参照ラベル・読み込むファイルと図が存在すること。章立て・語数・文言・主張は固定しません(文章は著者が確かめます)
-- `tests/test_repo_structure.py` — 引き継ぎ用の文書があること、常に読む文書(STATE.md・索引・docs/guardrails.md)が字数の上限内で、索引の各行が短いこと、実験の名前と番号の重複、実験ディレクトリと `experiments/EXP_SUMMARY.md` の対応、各実験の `summary.md`(長さ・状態の語の一致・雛形の書き残し)、`out/` が Git に入らないこと、各エージェントの入口が共通の指示とスキルを指すこと
-- `tests/test_experiment_harness.py` — 実験の雛形が動き、自分の `out/` だけに書くこと。smoke・上書き防止・昇格の規則
-- `tests/test_new_experiment.py` — `make experiment` の番号・雛形の埋め込み・索引の行
-- `tests/test_tex_numbers.py` — 原稿の数値の丸め(手計算との照合)、曖昧な値・行の拒否、コミットした `numbers.tex` が CSV と一致すること
+研究で追加するテストは、間違えると結論が変わる計算や、実際に見つけた不具合に絞ります。例えば分母の選び方を変えたなら、手計算できる数行のデータで確認します。既存の手法で条件を変える実験は `--smoke` と結果の診断を使い、本文の言い回しは著者が確認します。
 
 ### Jupyter(任意)
 

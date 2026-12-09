@@ -2,7 +2,7 @@
 
 Claude Code・Antigravity CLI (`agy`)・Codex は、新しいセッションをここから始めます。引き継ぐ側は変わった項目を更新し、受け取る側は実行中のジョブを確認して「次の作業」から再開します。詳しい手順は [AGENTS.md](AGENTS.md#session-state-and-handoff)、実験の結論は各実験の `summary.md` にあります。
 
-- 最終更新: (YYYY-MM-DD HH:MM / 更新者)
+- 最終更新: 2026-12-09 / Codex（テンプレート保守。[実験結果の保護とテスト負荷の確認](docs/daily/2026-12-09.md)）
 - 段階: 構想 | データ整備 | 解析 | 検証 | 執筆 | 投稿対応
 - 現在の焦点: TBD
 

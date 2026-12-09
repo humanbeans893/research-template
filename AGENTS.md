@@ -172,12 +172,12 @@ Iterative experiments live under `experiments/`, one numbered directory each. `e
 
 ### Structure
 
-- Name: `NNN_<slug>`, three digits and a lower_snake_case slug (e.g. `001_baseline_fit`); the number is the highest in use plus one. `make experiment SLUG=<slug>` picks it, copies `experiments/_template/`, fills in the name and date and adds the index row (or do the same by hand after `cp -r`).
+- Name experiments `NNN_<slug>` (e.g. `001_baseline_fit`). `make experiment SLUG=<slug>` reserves the next number, fills the template and indexes it under one lock per checkout.
 - Each experiment is self-contained:
   - `summary.md` — the current conclusion: status, question and decision rule, answer and what it cannot show, key numbers with their source, the full run. Short (the test sets the limit); rewritten whenever the conclusion changes.
   - `README.md` — the dated record: purpose, method, runs, discussion, corrections. Append only.
   - `run.py` (entry point), `params.py` (every value that can change the result: data selections, windows, thresholds, model and figure settings, seed; pinned there, never read from `config.py` or switched by an environment variable), `out/` (all outputs). A data file's format (columns, variable names) belongs in its loader under `src/models/`.
-- `run.py` goes through `src.utils.experiment.start()`: `--smoke` (applies `params.SMOKE`, writes to `out/smoke/`, never promotes), `--overwrite` (needed to replace a completed run; each run holds a lock on its `out/`, so two runs never share one, and first clears what the earlier run left there), `run.promote()` (copies to `result/` only when the run completes), stage progress, and `out/params_used.json` (status, seed, parameters, commit and the list of uncommitted files, stage timings, promoted files; a run with uncommitted code cannot promote). Extend that module instead of writing provenance code in `run.py`. Keep the sys.path bootstrap at the top of `run.py`; the project is not installed as a package.
+- Use `src.utils.experiment.start()` in `run.py`. Each run locks its output directory and clears earlier outputs. Replacing a completed full run requires `--overwrite`. `--smoke` applies `params.SMOKE` in a separate `out/smoke/`. `run.promote()` publishes full-run files together. Commit code and input CSVs first. By default all CSVs under `result/tables/` are checked. Optional `params.INPUT_TABLES` lists the exact relative CSV paths read. Readers outside the harness can use `src.utils.publication.read_results(config.PROJECT_ROOT)`. A full run recovers an interrupted publication, or run `uv run python -m src.utils.publication` in the container to recover the files alone. `out/params_used.json` records status, seed, initial parameters, commit, dirty files, stage timings and promoted files. Extend the harness for provenance. Keep the sys.path bootstrap in `run.py`.
 - Run `--smoke` first; its stage timings are the pilot `docs/launch-checklist.md` asks for.
 
 ### Status and Retraction
@@ -226,10 +226,10 @@ experiment will be run many times.
 
 - Project Python, uv, package installs and tests run in the container (`docker compose exec research-template uv run|add ...`); Git, file operations and Docker run on the host. Never start `python` or `python3` on the host, not even for `--version`, `-c` or a heredoc that edits text (use the editor tool or `sed`), and never create a `.venv` or run `virtualenv`, `uv` or a project `pip install` there. For Claude Code, `.claude/settings.json` denies these commands; Codex has no such file, so for Codex this rule is the only guard.
 - The environment is `/opt/venv` in the image, baked from `uv.lock`. `HOME` and the uv cache are named volumes, and the caches (`__pycache__`, pytest, ruff) live under `HOME`, so nothing environment-related is written under `/workspace`.
-- `uv add` and `uv remove` update `pyproject.toml`, `uv.lock` and the running container; run `docker compose build` afterwards so the image keeps it, and commit `uv.lock`. The build installs the lock frozen, so a stale lock stops it (`Missing workspace member` after renaming the project); refresh it with `make lock`.
+- `uv add` and `uv remove` update the running environment. Rebuild and commit `pyproject.toml` and `uv.lock` together. The image build and Make targets use `--locked` to catch stale requirements. Refresh the lock with `make lock`.
 - Raw data (`data/raw/`, or `HOST_DATA_DIR` from `.env`) is mounted read-only at `/data` and, through an overlay, at `/workspace/data/raw`.
 - GPU is opt-in: set `COMPOSE_FILE=docker-compose.yml:docker-compose.gpu.yml` in `.env`. Passing `-f` to one command is not enough: the next plain `docker compose up -d` (after `uv add`, say) recreates the container without the GPU, with no error.
-- Copy `.env.example` to `.env` before the first build (`UID`/`GID`; optional `HOST_DATA_DIR`, `COMPOSE_FILE`, `COMPOSE_PROJECT_NAME`). No port is published and the container does not restart by itself; `make` targets start it. Start Jupyter on demand, on localhost (README.md).
+- Copy `.env.example` to `.env` before building. Set `HOST_GIT_COMMON_DIR` in linked worktrees and a unique `COMPOSE_PROJECT_NAME` in same-named checkouts (README.md). Use Make to verify the checkout. Ports stay closed by default. Start Jupyter on localhost as needed.
 
 ### LaTeX Compilation
 

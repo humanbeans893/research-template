@@ -19,6 +19,7 @@ set -euo pipefail
 
 draft_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 build_dir="${draft_dir}/build"
+project_root="$(dirname -- "${draft_dir}")"
 
 # --review: many journals ask for line numbers and double spacing at
 # submission. The output gets its own name so it is never mistaken for the
@@ -26,12 +27,32 @@ build_dir="${draft_dir}/build"
 # \reviewformat.
 main_source="main.tex"
 main_output="main.pdf"
-if [ "${1:-}" = "--review" ]; then
-  main_source='\def\reviewformat{}\input{main.tex}'
-  main_output="main_review.pdf"
-elif [ -n "${1:-}" ]; then
-  echo "Unknown option: $1 (expected --review or nothing)" >&2
-  exit 2
+generate_numbers=false
+for option in "$@"; do
+  case "${option}" in
+    --review)
+      main_source='\def\reviewformat{}\input{main.tex}'
+      main_output="main_review.pdf"
+      ;;
+    --numbers) generate_numbers=true ;;
+    *) echo "Unknown option: ${option} (expected --numbers or --review)" >&2; exit 2 ;;
+  esac
+done
+
+# Keep figures and tables at one published version until both PDFs are built.
+# macOS supplies Perl's flock but commonly lacks the util-linux flock command.
+exec 9<"${project_root}"
+if command -v flock >/dev/null 2>&1; then
+  flock -s 9
+else
+  perl -MFcntl=:flock -e 'flock(STDIN, LOCK_SH) or die "flock: $!\n"' <&9
+fi
+if [ -e "${project_root}/result/.promotion-pending" ]; then
+  echo "Interrupted promotion. Run 'uv run python -m src.utils.publication' in the project container, then rebuild." >&2
+  exit 1
+fi
+if [ "${generate_numbers}" = true ]; then
+  "${MAKE:-make}" -C "${project_root}" numbers
 fi
 
 mkdir -p "${build_dir}"
@@ -50,13 +71,12 @@ export TEXINPUTS="${build_dir}:${draft_dir}:${TEXINPUTS:-}"
 export BIBINPUTS="${draft_dir}:${BIBINPUTS:-}"
 export BSTINPUTS="${draft_dir}:${BSTINPUTS:-}"
 
-# cites <aux>: true if the .aux file, or one it pulls in with \@input (as
-# \include does), records a citation.
-cites() {
-  local aux="$1" child
-  grep -q '\\citation' "${aux}" && return 0
+# Both \citation and \bibdata can be in an .aux pulled in by \include.
+aux_contains() {
+  local aux="$1" directive="$2" child
+  grep -Fq "${directive}" "${aux}" && return 0
   while IFS= read -r child; do
-    if [ -f "${build_dir}/${child}" ] && cites "${build_dir}/${child}"; then
+    if [ -f "${build_dir}/${child}" ] && aux_contains "${build_dir}/${child}" "${directive}"; then
       return 0
     fi
   done < <(sed -n 's/^\\@input{\(.*\)}$/\1/p' "${aux}")
@@ -83,7 +103,7 @@ build() {
   local job="$1" source="$2"
   echo "Building ${job}"
   run_lualatex "${job}" "${source}"
-  if grep -q '\\bibdata' "${build_dir}/${job}.aux" && cites "${build_dir}/${job}.aux"; then
+  if aux_contains "${build_dir}/${job}.aux" '\bibdata{' && aux_contains "${build_dir}/${job}.aux" '\citation{'; then
     # BibTeX exits 1 for warnings (an empty field, for example) and 2 or more
     # for errors. Warnings are printed; only errors stop the build.
     local status=0

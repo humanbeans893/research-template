@@ -57,7 +57,7 @@ RUN mkdir -p /opt/venv /opt/uv-cache /opt/project \
 # `docker compose build` whenever pyproject.toml or uv.lock changes.
 USER ${UID}:${GID}
 COPY --chown=${UID}:${GID} pyproject.toml uv.lock .python-version /opt/project/
-RUN cd /opt/project && uv sync --frozen --no-install-project --all-groups
+RUN cd /opt/project && uv sync --locked --no-install-project --all-groups
 USER root
 
 WORKDIR /workspace
