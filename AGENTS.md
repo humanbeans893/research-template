@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This file provides guidance to coding agents (Claude Code, Codex CLI, and others) when working with code in this repository.
+Shared project instructions for Claude Code, Google Antigravity CLI (`agy`) and Codex.
 
 Answer in the user's requested language.
 
@@ -11,29 +11,28 @@ When writing Japanese, do not write ordinary words in English when natural Japan
 ## Quick Reference
 
 ```bash
-# Build the image (bakes the locked dependencies into /opt/venv) and start it
+# Build and start (see Environment Rules for GPU setup)
 docker compose build
 docker compose up -d
-# GPU machines: set COMPOSE_FILE=docker-compose.yml:docker-compose.gpu.yml once in .env
 
 # Run Python via Docker
 docker compose exec research-template uv run python <script.py>
 docker compose exec research-template uv run pytest
 
-# Experiments: create one, run it small first, then in full
+# Create an experiment, run a smoke test, then run in full
 make experiment SLUG=<slug>
 docker compose exec research-template uv run python experiments/NNN_<slug>/run.py --smoke
 docker compose exec research-template uv run python experiments/NNN_<slug>/run.py
 
-# Add packages via Docker, then rebake the image so it keeps the change
+# Add a package and rebuild
 docker compose exec research-template uv add <package>
 docker compose build && docker compose up -d
 
-# Manuscript on the host: numbers from the CSVs, then the PDFs (draft/build/ holds the rest)
+# Manuscript
 make paper
-bash draft/compile.sh --review   # line-numbered, double-spaced draft/main_review.pdf
+bash draft/compile.sh --review
 
-# Before every commit (ruff + pytest in the container; make help lists the targets), and before git
+# Before committing (make help lists all targets)
 make check
 pwd && git branch && git status
 ```
@@ -42,23 +41,13 @@ pwd && git branch && git status
 
 ## Session State and Handoff
 
-Chat context does not survive a new session or a switch between Claude Code and
-Codex. Write anything worth keeping into its file when it happens, so that a
-session cut off at any point can be resumed from the files alone.
-
-- **At the start**, read `STATE.md` (where things stand, what comes next), then
-  `experiments/EXP_SUMMARY.md` (what was tried, what survived, what was
-  retracted), then `docs/guardrails.md` (failures not to repeat). Check the
-  running jobs in `STATE.md` before starting anything, so a job left by the
-  previous session is not ignored or run twice. When resuming an open question,
-  follow its daily note link from `STATE.md` for the observations behind it.
-  Before building on or citing an experiment, start with its `summary.md`.
-  If the claim or next design depends on
-  the subjects, scope, comparison conditions, exclusions or uncertainty — or to
-  reproduce, extend or audit the method — check its `README.md` and the promoted
-  table too. A subagent spawned for a bounded task reads only the files its
-  prompt names and leaves `STATE.md` and `.agent-runs/` to the main session.
-- **While working**, record immediately, not "later":
+- **At the start**, read `STATE.md`, `experiments/EXP_SUMMARY.md` and `docs/guardrails.md` in that order.
+  Check active jobs before starting work. For an open question, follow its daily note link from `STATE.md`.
+  Before citing or building on an experiment, read its `summary.md`. Read its `README.md` and promoted
+  table too when subjects, scope, comparisons, exclusions or uncertainty matter, or to reproduce, extend
+  or audit the method. Bounded subagents read only files named in their prompt and leave `STATE.md` and
+  `.agent-runs/` to the main session.
+- **While working**, record observations and changes as they happen:
   - append research observations and decisions (including deferrals) to
     `docs/daily/YYYY-MM-DD.md` as they arise, even before an experiment has a number.
     Reuse the day's file across sessions. Record the reason, link the evidence,
@@ -67,20 +56,18 @@ session cut off at any point can be resumed from the files alone.
   - a retracted, corrected or superseded result → Experiments › Status and Retraction;
   - a failure not to repeat → `docs/guardrails.md`; an idea → `docs/ideas.md`;
   - a change of state (phase, a submitted or finished job, a decision) → `STATE.md`.
-- **Before reporting a finished task** that changed results, decisions, jobs or
-  next steps, **and before any long or costly job**, update `STATE.md` with the
-  `write-handoff` skill and commit it, then report. You cannot tell when a
-  session will end, and a report in chat does not survive it.
-- Before any long or costly job, walk `docs/launch-checklist.md`, and log the job
-  in `experiments/JOBS.md` at submission and again at completion.
-- `STATE.md` holds operational state only; link to the canonical places below,
-  do not duplicate them. The always-read files have character budgets, and index
-  rows a length cap, checked by `tests/test_repo_structure.py`. Long lines do not
-  help: move detail out (finished jobs to `JOBS.md`, older decisions to decision
-  records, an experiment's detail to its `summary.md`, a guardrail's story to a
-  research log).
-- Agent memory (Claude Code auto memory, Codex memories) is per tool and per
-  machine: keep no project state there. When memory and a file disagree, the file wins.
+- **At handoff**, date the update in `STATE.md` and record the current focus, decisions, open questions
+  and next action in the sections that changed.
+  Link the experiment or daily note. For active jobs, give the ID, check command and result destination.
+  For another checkout, commit the handoff and identify the branch or commit. Resume from those files and check active jobs.
+- Before reporting changes to results, decisions, jobs or next steps, and before long or costly jobs,
+  update `STATE.md`, run `tests/test_repo_structure.py` and commit on the working branch.
+- Before a long or costly job, follow `docs/launch-checklist.md`. Log submission and outcome in
+  `experiments/JOBS.md`, then remove the completed job from `STATE.md`.
+- Keep `STATE.md` operational. Move older decisions to decision records, experiment details to their
+  summaries and guardrail histories to research logs. Link to those files. The structure test caps
+  always-read files and index rows by character count.
+- Keep project state in shared files. They take precedence over tool- or machine-specific memory.
 
 ### Dynamic Multi-Agent Workflows
 
@@ -110,8 +97,7 @@ session cut off at any point can be resumed from the files alone.
 
 ### Single Source of Truth
 
-Each piece of information has one canonical place. Do not keep the same table in
-two files.
+Keep each table in its canonical file.
 
 | Information | Canonical place |
 |---|---|
@@ -134,15 +120,17 @@ two files.
 
 ## Project Overview
 
-A reusable research project template for analysis code, local data, generated results and manuscript drafting. `README.md` shows the full layout.
+See `README.md` for the layout and `docs/README.md` for Japanese research documentation.
 
-- `data/raw/` — raw input the project itself collected, immutable; `data/external/` — third-party data (public datasets, data received from collaborators), kept as obtained; `data/interim/`, `data/processed/` — derived data, regenerated by code.
-- `src/` — reusable code: `utils/` (paths, plotting, validation, I/O, the experiment harness), `models/` (data containers, loaders, parsers), `methods/` (analysis methods, statistics, algorithms), `analysis/` (workflows combining them). `config.py` holds only where things are (directories and data locations, all `Path`); `tests/test_config.py` enforces it.
-- `scripts/` — thin command entry points. `scratch/` (git-ignored) and `notebooks/`, if present, are for quick raw-data inspection and throwaway exploration before fixing an experiment's design; move anything a result depends on into `src/`, `scripts/` or `experiments/`.
-- `experiments/` — numbered experiments; see Experiments.
-- `result/` — generated figures, tables and outputs. `draft/` — manuscript, supplement, references, hand-made figures.
-- `docs/` — human-facing documentation in Japanese (research logs, decision records); see `docs/README.md`.
-- `tests/` — the pytest suite, run in the container.
+- Keep project-collected data in `data/raw/` and third-party data in `data/external/` as obtained.
+  Regenerate `data/interim/` and `data/processed/` from code.
+- Under `src/`, use `utils/` for shared utilities and the experiment harness, `models/` for data containers
+  and loaders, `methods/` for analysis methods and `analysis/` for workflows. Only directory and data
+  locations (`Path`) belong in `config.py` (`tests/test_config.py`).
+- Explore in ignored `scratch/` or optional `notebooks/`. Move code that supports a result to
+  `src/`, `scripts/` or its numbered experiment.
+- For manuscript edits or figure preparation, use `.agents/skills/academic-paper/SKILL.md`.
+  Follow the author's manuscript and reference figures for project-specific style.
 
 ---
 

@@ -1,10 +1,10 @@
-"""Checks the handoff structure that lets Claude Code and Codex resume from files alone.
+"""Checks the handoff structure that lets Claude Code, Antigravity CLI and Codex resume from files alone.
 
 See AGENTS.md (Session State and Handoff, Experiments). Only what can be enforced
 mechanically is checked: the documents exist, the always-read ones stay within their budgets,
 every experiment directory is named and numbered once and matches the index, each
 has a README.md and a short summary.md whose status word agrees with the index,
-experiment outputs stay out of git, and both agents can load the skills.
+experiment outputs stay out of git, and the agents share project instructions and skills.
 """
 
 import re
@@ -37,7 +37,7 @@ ALWAYS_READ_BUDGETS = {
     "docs/guardrails.md": 8_000,
 }
 INDEX_ROW_MAX_CHARS = 200
-# Claude Code reads .claude/skills/, Codex reads .agents/skills/.
+# Claude Code reads .claude/skills/, agy and Codex read .agents/skills/.
 SKILL_DIRS = (ROOT / ".claude" / "skills", ROOT / ".agents" / "skills")
 
 # The status words of AGENTS.md (Experiments, Status and Retraction).
@@ -54,6 +54,11 @@ def test_handoff_documents_exist() -> None:
 def test_claude_md_only_points_at_agents_md() -> None:
     text = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
     assert text.strip() == "See @AGENTS.md", "CLAUDE.md is a pointer only; write rules in AGENTS.md"
+
+
+def test_agents_md_fits_antigravity_rule_limit() -> None:
+    # https://antigravity.google/docs/rules/#size-limits-and-token-budgets
+    assert (ROOT / "AGENTS.md").stat().st_size <= 24_000, "agy truncates rules after 24,000 bytes"
 
 
 @pytest.mark.parametrize(("relative", "budget"), ALWAYS_READ_BUDGETS.items())
@@ -184,8 +189,6 @@ def test_skills_declare_frontmatter() -> None:
         assert re.search(r"^description: \S", match.group(1), re.MULTILINE), f"{name}: no description"
 
 
-def test_handoff_skill_is_identical_for_both_agents() -> None:
-    claude, codex = (directory / "write-handoff" / "SKILL.md" for directory in SKILL_DIRS)
-    assert claude.read_text(encoding="utf-8") == codex.read_text(encoding="utf-8"), (
-        "Keep .agents/skills/write-handoff/SKILL.md identical to .claude/skills/write-handoff/SKILL.md"
-    )
+def test_academic_paper_has_one_shared_source() -> None:
+    claude, shared = (directory / "academic-paper" / "SKILL.md" for directory in SKILL_DIRS)
+    assert claude.is_file() and shared.samefile(claude)
