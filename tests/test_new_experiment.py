@@ -2,7 +2,9 @@
 
 import datetime
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 
 import pytest
 
@@ -23,16 +25,33 @@ def root(tmp_path: Path) -> Path:
 
 
 def test_creates_numbered_filled_experiments_and_index_rows(root: Path) -> None:
-    first, second = new_experiment.create(root, "a", TODAY), new_experiment.create(root, "b_c", TODAY)
-    assert (first.name, second.name) == ("001_a", "002_b_c")
-    for path in (first, second):
+    ready = Barrier(2)
+
+    def create(slug: str) -> Path:
+        ready.wait(timeout=5)
+        return new_experiment.create(root, slug, TODAY)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        paths = sorted(pool.map(create, ("a", "b_c")))
+    assert [path.name[:3] for path in paths] == ["001", "002"]
+    assert {path.name[4:] for path in paths} == {"a", "b_c"}
+    for path in paths:
         assert (path / "out" / ".gitkeep").is_file()
         for name in new_experiment.FILLED:
             text = (path / name).read_text(encoding="utf-8")
             assert "NNN_<slug>" not in text and "YYYY-MM-DD" not in text, f"{path.name}/{name}"
     rows = [line for line in (root / "experiments" / "EXP_SUMMARY.md").read_text(encoding="utf-8").splitlines()
             if line.startswith("| 0")]
-    assert rows == ["| 001 | a | (実行前) | 進行中 |", "| 002 | b_c | (実行前) | 進行中 |"]
+    assert rows == [f"| {path.name[:3]} | {path.name[4:]} | (実行前) | 進行中 |" for path in paths]
+
+
+def test_retries_prepared_creation_after_index_replacement(root: Path) -> None:
+    created = new_experiment.create(root, "pending", TODAY)
+    created.rename(created.with_name(f".creating-{created.name}"))
+    assert new_experiment.create(root, "pending", TODAY) == created
+    assert (created / "run.py").is_file()
+    index = (root / "experiments" / "EXP_SUMMARY.md").read_text()
+    assert index.count("| 001 | pending |") == 1
 
 
 def test_numbers_continue_after_the_highest_directory_or_index_row(root: Path) -> None:

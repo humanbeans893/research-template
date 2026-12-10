@@ -8,6 +8,7 @@ import pytest
 
 import config
 from scripts import make_numbers
+from src.utils.publication import read_results
 from src.utils.tex_numbers import Number, format_value, read_cell, render
 
 
@@ -75,10 +76,31 @@ def test_render_names_each_source(tmp_path) -> None:
 
 
 def test_committed_numbers_are_what_the_csvs_give() -> None:
-    assert make_numbers.OUTPUT.is_file(), "draft/tables/numbers.tex is missing: run make numbers"
-    assert make_numbers.OUTPUT.read_text(encoding="utf-8") == render(make_numbers.NUMBERS, config.TABLE_DIR), (
-        "draft/tables/numbers.tex is stale or was edited by hand: run make numbers and commit it"
-    )
+    with read_results(config.PROJECT_ROOT):
+        assert make_numbers.OUTPUT.is_file(), "draft/tables/numbers.tex is missing: run make numbers"
+        assert make_numbers.OUTPUT.read_text(encoding="utf-8") == render(make_numbers.NUMBERS, config.TABLE_DIR), (
+            "draft/tables/numbers.tex is stale or was edited by hand: run make numbers and commit it"
+        )
+
+
+def test_duplicate_csv_column_is_rejected(tmp_path) -> None:
+    (tmp_path / "ambiguous.csv").write_text("key,value,value\na,12,99\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate column names in ambiguous.csv"):
+        render([Number("Effect", "ambiguous.csv", {"key": "a"}, "value", "int")], tmp_path)
+
+
+def test_interrupted_publication_preserves_previous_numbers(tmp_path, monkeypatch) -> None:
+    tables = tmp_path / "result" / "tables"
+    tables.mkdir(parents=True)
+    (tables.parent / ".promotion-pending").write_text("", encoding="utf-8")
+    output = tmp_path / "numbers.tex"
+    output.write_text("previous values", encoding="utf-8")
+    monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(config, "TABLE_DIR", tables)
+    monkeypatch.setattr(make_numbers, "OUTPUT", output)
+    with pytest.raises(RuntimeError, match="Interrupted promotion"):
+        make_numbers.main()
+    assert output.read_text(encoding="utf-8") == "previous values"
 
 
 def test_a_csv_with_a_byte_order_mark_is_read(tmp_path) -> None:

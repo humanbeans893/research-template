@@ -5,9 +5,8 @@ services:
       args:
         UID: "${UID:-1000}"
         GID: "${GID:-1000}"
-    # No fixed image or container name: Compose derives both from the project
-    # directory (or COMPOSE_PROJECT_NAME in .env), so two projects made from
-    # this template never overwrite each other's image.
+    # Compose derives resource names from the directory name. Checkouts with
+    # matching names need distinct COMPOSE_PROJECT_NAME values in .env.
     user: "${UID:-1000}:${GID:-1000}"
     working_dir: /workspace
     # The project environment is baked into the image at /opt/venv (Dockerfile).
@@ -28,6 +27,14 @@ services:
       - home:/home/app
       - uv-cache:/opt/uv-cache
       - .:/workspace
+      # A linked worktree's .git file points into this directory on the host.
+      # Preserve its absolute path so Git can read HEAD, refs and the index.
+      - type: bind
+        source: ${HOST_GIT_COMMON_DIR:-./.git}
+        target: ${HOST_GIT_COMMON_DIR:-/opt/host-git}
+        read_only: true
+        bind:
+          create_host_path: false
       # Raw data, read-only. HOST_DATA_DIR in .env points at data outside the
       # repository (an external disk, a shared server); the default is data/raw.
       # create_host_path: false makes a missing source (an unmounted disk, a
