@@ -14,14 +14,15 @@ git では、この `README.md` と `shared/tools/` だけを追跡する。そ�
 | 場所 | 中身 |
 |---|---|
 | `sessions.jsonl` | このリポジトリと作業ツリーで動いた両エージェントのセッションの一覧 |
-| `prefixes.txt` | 任意。追加の対象ディレクトリを1行に1つ。末尾が `*` の行だけ文字列の接頭辞として扱う（例：`/tmp/ks-*`） |
+| `prefixes.txt` | 任意。追加の対象ディレクトリを1行に1つ（リポジトリを移したら、移す前の場所もここに書く）。末尾が `*` の行だけ文字列の接頭辞として扱う（例：`/tmp/ks-*`） |
 | `runs/<run>/` | ワークフロー1回分の台本、設定、実行記録、結果、段階ごとの状態 |
 | `runs/<run>/stages/<key>-<role>/` | 各段階の作業ディレクトリ。Codex の段階は `<key>-cx-<role>/` |
 | `notes/` | セッションのメモと、ワークフローの見積もり・実測の記録（`YYYYMMDD_topic.md`） |
 | `shared/` | 段階をまたいで使う入力（Codex に渡す共通の計画と規則、出力のスキーマ、仕様など）と `tools/` |
 
-`sessions.jsonl` にはエンジン、ID、作業ディレクトリ、開始と終了、最初の依頼、記録の場所を保存する。
-`shared/tools/index_sessions.py` で作り直す。リポジトリ自体と git の作業ツリーは自動で含まれる。
+`sessions.jsonl` にはエンジン、ID、題名、作業ディレクトリ、開始と終了、最初の依頼、記録の場所を保存する。
+`shared/tools/index_sessions.py` で作り直す。作り直しても前にあった行は消さず、記録のファイルが見つからない行には
+`transcript_missing` を付ける。リポジトリ自体と git の作業ツリーは自動で含まれる。
 `prefixes.txt` と `--prefix` は通常、そのディレクトリ自身と配下だけに一致する。
 `/x/repo` は `/x/repo-other` に一致しない。末尾の `*` を使えば `/tmp/ks-*` で `/tmp/ks-a` などをまとめられる。
 
@@ -38,6 +39,22 @@ git では、この `README.md` と `shared/tools/` だけを追跡する。そ�
    途中で止まった段階は `status` が `failed` か、`stages.jsonl` に無い。その段階の記録（Claude Code は
    `transcript`、Codex は `codex[].codex_transcript`）の末尾で、どこまで進んだかを確かめる。
 
+## 前の会話を引き出す
+
+リポジトリを移しても、移す前の会話の記録は残っている。必要になったら、次のどちらかで読む。
+
+```bash
+bash .agent-runs/shared/tools/run.sh read_session.py <題名か最初の依頼の冒頭にある言葉、または ID>
+bash .agent-runs/shared/tools/run.sh read_session.py --search <会話に出てくる言葉>
+```
+
+上は、その会話の最後の20件を、1件1,000字まで表示する。全部読むときは `--last 0 --chars 0` を付ける。
+当てはまる会話が複数あれば一覧を出すので、ID で選ぶ。
+下は、その言葉が出てくる会話の一覧を出す。
+
+移す前の場所で動いていた会話は、開き直して続けない。前の場所に書き込むと、古いフォルダがまたできる。
+必要なところだけを読み、続きは今のセッションで、今の場所のファイルを使って進める。
+
 ## 書き方
 
 - ワークフローの台本は、段階の作業ディレクトリを `runs/<run>/stages/` に置く。`/tmp` のセッション専用の
@@ -50,19 +67,21 @@ git では、この `README.md` と `shared/tools/` だけを追跡する。そ�
 
 | 道具 | 用途 |
 |---|---|
+| `run.sh <道具> [引数]` | ほかの道具を使い捨てのコンテナで動かす |
 | `index_sessions.py` | 両エージェントのセッションの一覧（`sessions.jsonl`）を作る |
+| `read_session.py <言葉か ID>` | 前の会話を読む（「前の会話を引き出す」を参照） |
 | `export_workflow_run.py <journal.jsonl> --run <名前> --script <台本>` | ワークフローの1回の実行を `runs/<名前>/` に書き出す |
 | `token_units.py <transcript>...` | 作業者の記録の使用量を入力換算で足す |
 | `tail_agent.py <transcript> [件数]` | Claude Code の作業者の記録の末尾を読む |
 
 ホストで Python を動かしてよいリポジトリでは、そのまま `python3 .agent-runs/shared/tools/<道具>` で動かす。
-ホストで Python を動かさない決まりのリポジトリでは、使い捨てのコンテナで、記録の置き場所をホストと同じ
-パスに読み取り専用でつないで動かす（ネットワークは使わない。イメージは Python の入った任意のもの）。
+ホストで Python を動かさない決まりのリポジトリでは、`run.sh` で動かす。使い捨てのコンテナに、記録の置き場所と
+リポジトリを読み取り専用でつなぎ、書き込めるのは `.agent-runs/` だけにする（ネットワークは使わない）。
+Codex は古い記録を圧縮する（`.jsonl.zst`）。これを読むには Python 3.14 以降か `zstd` コマンドが要る。
+どちらも無ければ飛ばし、その件数を表示する。
 
 ```bash
-docker run --rm --network none -u "$(id -u):$(id -g)" -e HOME="$HOME" -w "$PWD" \
-  -v "$PWD:$PWD" \
-  -v "$HOME/.claude/projects:$HOME/.claude/projects:ro" \
-  -v "$HOME/.codex/sessions:$HOME/.codex/sessions:ro" \
-  <python-image> python3 .agent-runs/shared/tools/index_sessions.py
+bash .agent-runs/shared/tools/run.sh index_sessions.py
 ```
+
+道具は、自分が置かれている `.agent-runs/` に書く。git の作業ツリーにある写しではなく、元のリポジトリの道具を動かす。
