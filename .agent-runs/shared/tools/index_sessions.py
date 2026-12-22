@@ -256,6 +256,10 @@ def main() -> None:
         return bool(cwd) and (cwd.startswith(raw_prefixes)
                               or any(cwd == p or cwd.startswith(p + "/") for p in path_prefixes))
 
+    out = args.out or args.ledger / "sessions.jsonl"
+    # One rebuild of an index at a time, or a scan from before another agent's rebuild would put
+    # older rows back over newer ones. The lock on the directory is released at exit.
+    fcntl.flock(os.open(out.parent, os.O_RDONLY), fcntl.LOCK_EX)
     unreadable = []
 
     def index_row(job):
@@ -276,9 +280,6 @@ def main() -> None:
     # Of copies of one session, the one with the latest entry counts.
     rows = list({session_name(row): row for row in sorted(rows, key=lambda row: row["end"] or "")}.values())
 
-    out = args.out or args.ledger / "sessions.jsonl"
-    # Another agent may be rebuilding the same index: wait for it, then build on its rows. Released at exit.
-    fcntl.flock(os.open(out.parent, os.O_RDONLY), fcntl.LOCK_EX)
     kept = kept_rows(out, rows)
     rows = sorted([*rows, *kept], key=lambda row: row.get("start") or "")
     titles = codex_titles(args.codex_root)

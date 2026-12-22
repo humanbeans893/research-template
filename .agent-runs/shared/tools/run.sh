@@ -11,6 +11,8 @@ mounts=(--mount "type=bind,source=$repo,target=$repo,readonly" --mount "type=bin
 for store in "$HOME"/.claude*/projects "$HOME"/.codex/{sessions,archived_sessions,session_index.jsonl}; do
   if [[ -e $store ]]; then mounts+=(--mount "type=bind,source=$store,target=$store,readonly"); fi
 done
-# Python 3.14 and later can read the transcripts that Codex has compressed.
-exec docker run --rm --network none -u "$(id -u):$(id -g)" -e HOME="$HOME" -w "$repo" \
+# Python 3.14 and later can read the transcripts that Codex has compressed. The CPU limit and the unique
+# name are for the other agents whose containers run on the same host.
+exec docker run --rm --network none --cpus 2 --name "agent-ledger-$$-$RANDOM" \
+  -u "$(id -u):$(id -g)" -e HOME="$HOME" -w "$repo" \
   "${mounts[@]}" python:3-alpine python3 -B "$tools/$1" "${@:2}"
